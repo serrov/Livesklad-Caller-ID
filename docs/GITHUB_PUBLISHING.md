@@ -49,7 +49,8 @@ docs/screenshots/github-cover.png
 - `PRIVACY.md` — политика обработки данных.
 - `SECURITY.md` — порядок сообщения об уязвимостях.
 - `CHANGELOG.md` — история версий.
-- `docs/screenshots/` — семь скриншотов текущего интерфейса и обложка `github-cover.png` 1280×640.
+- `docs/API_PERMISSIONS.md` — создание API LiveSklad и разбор прав.
+- `docs/screenshots/` — восемь изображений: интерфейс приложения, схема прав API и обложка `github-cover.png` 1280×640.
 - `.github/workflows/android.yml` — сборка и unit-тесты на GitHub Actions.
 - `.gitignore` — исключает локальные SDK-пути, key-store, APK, логи и внутреннее ТЗ.
 - `.gitattributes` — единые окончания строк и бинарные форматы.
