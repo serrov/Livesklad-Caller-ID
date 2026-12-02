@@ -77,9 +77,22 @@ CallScreeningService / PHONE_STATE
 
 Подробный разбор каждого права: [docs/API_PERMISSIONS.md](docs/API_PERMISSIONS.md).
 
+## Скачать готовый APK
+
+Готовый подписанный APK публикуется в разделе [GitHub Releases](https://github.com/serrov/Livesklad-Caller-ID/releases/latest).
+
+Установка:
+
+1. Скачайте APK на телефон.
+2. Разрешите установку из выбранного источника в настройках Android.
+3. Откройте APK и установите приложение.
+4. Пройдите настройку LiveSklad API и доступов.
+
+Приложение не публикуется в Google Play. Целевая платформа — Android 10 (API 29); на более новых версиях Android возможны ограничения Samsung и системных разрешений.
+
 ## Требования
 
-- Android 10 (API 29) или новее.
+- Android 10 (API 29) — целевая и проверенная версия.
 - Проверено на Samsung Galaxy S9 (SM-G960F/DS), One UI 2.5.
 - Аккаунт LiveSklad и отдельный пользователь API.
 - Роль **«Определение номера и защита от спама»**.
@@ -120,7 +133,15 @@ app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`local.properties` и ключи подписи не входят в репозиторий. Для сборки release создайте собственный keystore и настройте подпись локально.
+`local.properties` и ключи подписи не входят в репозиторий. Для сборки release создайте собственный keystore и настройте подпись локально по примеру `keystore.properties.example`.
+
+Release APK для GitHub публикуется вручную после сборки и проверки:
+
+```bash
+./gradlew assembleRelease
+```
+
+Файл: `app/build/outputs/apk/release/app-release.apk`.
 
 ## Первый запуск
 
