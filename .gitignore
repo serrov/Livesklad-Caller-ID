@@ -1,0 +1,36 @@
+# Android Studio / IntelliJ
+*.iml
+.idea/
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local environment
+local.properties
+.env
+.env.*
+secrets.properties
+keystore.properties
+
+# Signing and binaries
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Logs and temporary files
+*.log
+*.hprof
+.DS_Store
+Thumbs.db
+
+# Internal working document, not part of the public project
+LiveSklad_CallerID_TZ_OpenCode.md
