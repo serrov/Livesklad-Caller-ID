@@ -3,13 +3,16 @@ package com.livesklad.callerid.presentation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.livesklad.callerid.CallerIdApplication
 import com.livesklad.callerid.presentation.screens.api.ApiSettingsScreen
 import com.livesklad.callerid.presentation.screens.callsetup.CallSetupScreen
 import com.livesklad.callerid.presentation.screens.history.HistoryScreen
+import com.livesklad.callerid.presentation.screens.history.HistoryDetailsScreen
 import com.livesklad.callerid.presentation.screens.main.MainScreen
 import com.livesklad.callerid.presentation.screens.onboarding.OnboardingGate
 import com.livesklad.callerid.presentation.screens.onboarding.OnboardingScreen
@@ -28,6 +31,7 @@ private object Routes {
     const val TEST_LOOKUP = "test_lookup"
     const val PERMISSIONS = "permissions"
     const val HISTORY = "history"
+    const val HISTORY_DETAILS = "history_details/{entryId}"
     const val CARD_SETTINGS = "card_settings"
     const val PRIVACY_STORAGE = "privacy_storage"
     const val ABOUT = "about"
@@ -115,6 +119,19 @@ fun CallerIdApp() {
         }
         composable(Routes.HISTORY) {
             HistoryScreen(
+                onBack = { navController.popBackStack() },
+                onOpenEntry = { entryId ->
+                    navController.navigate("history_details/$entryId")
+                }
+            )
+        }
+        composable(
+            route = Routes.HISTORY_DETAILS,
+            arguments = listOf(
+                navArgument("entryId") { type = NavType.LongType }
+            )
+        ) {
+            HistoryDetailsScreen(
                 onBack = { navController.popBackStack() }
             )
         }

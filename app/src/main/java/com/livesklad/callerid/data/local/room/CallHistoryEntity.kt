@@ -8,6 +8,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import com.livesklad.callerid.calls.history.CallHistoryEntry
+import com.livesklad.callerid.calls.history.CallHistorySnapshot
+import com.livesklad.callerid.calls.history.CallHistorySnapshotCodec
 import com.livesklad.callerid.calls.history.HistoryResult
 import kotlinx.coroutines.flow.Flow
 
@@ -23,7 +25,9 @@ data class CallHistoryEntity(
     val hidden: Boolean,
     val resultType: String,
     val customerName: String?,
-    val ordersCount: Int
+    val ordersCount: Int,
+    val detailsJson: String? = null,
+    val detailsVersion: Int = 0
 )
 
 @Dao
@@ -34,6 +38,9 @@ interface CallHistoryDao {
 
     @Query("SELECT * FROM call_history ORDER BY timestamp DESC LIMIT :limit")
     fun observe(limit: Int): Flow<List<CallHistoryEntity>>
+
+    @Query("SELECT * FROM call_history WHERE id = :id LIMIT 1")
+    suspend fun findById(id: Long): CallHistoryEntity?
 
     @Query("DELETE FROM call_history")
     suspend fun clear()
@@ -59,6 +66,11 @@ fun CallHistoryEntity.toDomain(): CallHistoryEntry {
         hidden = hidden,
         result = result,
         customerName = customerName,
-        ordersCount = ordersCount
+        ordersCount = ordersCount,
+        hasDetails = !detailsJson.isNullOrBlank() &&
+            CallHistorySnapshotCodec.isSupportedVersion(detailsVersion)
     )
 }
+
+fun CallHistoryEntity.toSnapshot(): CallHistorySnapshot? =
+    CallHistorySnapshotCodec.decode(detailsJson, detailsVersion)

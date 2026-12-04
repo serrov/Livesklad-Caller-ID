@@ -36,7 +36,8 @@ class CallHistoryRecorder(
                         result = result,
                         customerName = state.customer?.name,
                         ordersCount = state.orders.size
-                    )
+                    ),
+                    details = state.toHistorySnapshot()
                 )
             }
         }

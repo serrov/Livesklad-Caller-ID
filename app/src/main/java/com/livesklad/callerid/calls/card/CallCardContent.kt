@@ -3,6 +3,8 @@ package com.livesklad.callerid.calls.card
 import com.livesklad.callerid.calls.CallDetectionState
 import com.livesklad.callerid.calls.CallPhase
 import com.livesklad.callerid.calls.LookupStatus
+import com.livesklad.callerid.calls.history.CallHistorySnapshot
+import com.livesklad.callerid.calls.history.HistoryOrderSnapshot
 import com.livesklad.callerid.domain.model.Order
 import com.livesklad.callerid.domain.model.PaymentKind
 import com.livesklad.callerid.settings.CardDisplayOptions
@@ -119,15 +121,74 @@ object CallCardContentBuilder {
         ageText = ageText
     )
 
-    private fun closedText(order: Order): String {
-        order.closedAt?.let { value ->
+    fun buildFromSnapshot(
+        customerName: String?,
+        snapshot: CallHistorySnapshot?,
+        options: CardDisplayOptions = CardDisplayOptions()
+    ): CallCardContent? {
+        if (snapshot == null) return null
+
+        val filteredOrders = if (options.onlyWithDebt) {
+            snapshot.orders.filter { it.paymentKind == PaymentKind.REMAINING.name }
+        } else {
+            snapshot.orders
+        }
+
+        val hasActiveOrders = snapshot.orders.isNotEmpty()
+        val showClosed = !hasActiveOrders &&
+            options.showClosedOrders &&
+            snapshot.closedOrdersCount > 0 &&
+            snapshot.lastClosedOrder != null
+        val lastClosed = if (showClosed) snapshot.lastClosedOrder else null
+
+        return CallCardContent(
+            customerName = customerName,
+            orders = filteredOrders.map { order ->
+                order.toCardOrder(orderAgeText(order.createdAt))
+            },
+            hiddenOrdersCount = 0,
+            totalOrdersCount = filteredOrders.size,
+            fromCache = snapshot.fromCache,
+            isStale = snapshot.isStale,
+            privacyHidden = false,
+            activeOrdersTotal = snapshot.orders.size,
+            closedOrdersCount = if (showClosed) snapshot.closedOrdersCount else 0,
+            lastClosedOrder = lastClosed
+                ?.toCardOrder(ageText = null)
+                ?.copy(isUrgent = false),
+            lastClosedText = lastClosed?.let { closedText(it.closedAt, it.createdAt) }
+        )
+    }
+
+    private fun HistoryOrderSnapshot.toCardOrder(ageText: String?): CallCardOrder =
+        CallCardOrder(
+            number = number,
+            statusName = statusName,
+            statusColor = statusColor,
+            device = device,
+            paymentText = paymentText,
+            paymentKind = PaymentKind.entries.firstOrNull { it.name == paymentKind }
+                ?: PaymentKind.NONE,
+            problem = problem,
+            masterName = masterName,
+            shopName = shopName,
+            serialNumber = serialNumber,
+            isUrgent = isUrgent,
+            ageText = ageText
+        )
+
+    private fun closedText(order: Order): String =
+        closedText(order.closedAt, order.createdAt)
+
+    private fun closedText(closedAt: String?, createdAt: String?): String {
+        closedAt?.let { value ->
             parseInstant(value)?.let { instant ->
                 val date = formatDate(instant)
                 val age = closedAgeText(instant)
                 return if (age != null) "Закрыт: $date · $age" else "Закрыт: $date"
             }
         }
-        order.createdAt?.let { value ->
+        createdAt?.let { value ->
             parseInstant(value)?.let { instant ->
                 return "Последний заказ от ${formatDate(instant)}"
             }

@@ -1,5 +1,6 @@
 package com.livesklad.callerid.presentation.screens.history
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -47,6 +49,7 @@ import java.util.Locale
 @Composable
 fun HistoryScreen(
     onBack: () -> Unit,
+    onOpenEntry: (Long) -> Unit,
     viewModel: HistoryViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -110,7 +113,10 @@ fun HistoryScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(state.entries, key = { it.id }) { entry ->
-                        HistoryRow(entry)
+                        HistoryRow(
+                            entry = entry,
+                            onClick = { onOpenEntry(entry.id) }
+                        )
                     }
                 }
             }
@@ -178,7 +184,10 @@ private fun HistorySettingsCard(
 }
 
 @Composable
-private fun HistoryRow(entry: CallHistoryEntry) {
+private fun HistoryRow(
+    entry: CallHistoryEntry,
+    onClick: () -> Unit
+) {
     val title = historyTitle(entry)
     val titleColor = when (entry.result) {
         HistoryResult.FOUND -> MaterialTheme.colorScheme.secondary
@@ -186,42 +195,54 @@ private fun HistoryRow(entry: CallHistoryEntry) {
         else -> MaterialTheme.colorScheme.onSurface
     }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     color = titleColor
                 )
+                Spacer(modifier = Modifier.height(4.dp))
+                if (!entry.hidden) {
+                    SelectionContainer {
+                        Text(
+                            text = historyNumber(entry),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (entry.result == HistoryResult.FOUND) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.history_orders_count,
+                            entry.ordersCount
+                        ),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = formatTimestamp(entry.timestamp),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            if (!entry.hidden) {
-                SelectionContainer {
-                    Text(
-                        text = historyNumber(entry),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            if (entry.result == HistoryResult.FOUND) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = stringResource(
-                        R.string.history_orders_count,
-                        entry.ordersCount
-                    ),
-                    style = MaterialTheme.typography.labelLarge
+                    text = "›",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -229,7 +250,7 @@ private fun HistoryRow(entry: CallHistoryEntry) {
 }
 
 @Composable
-private fun historyTitle(entry: CallHistoryEntry): String = when {
+internal fun historyTitle(entry: CallHistoryEntry): String = when {
     entry.hidden -> stringResource(R.string.history_hidden_number)
     entry.result == HistoryResult.FOUND ->
         entry.customerName ?: stringResource(R.string.history_result_found)
@@ -247,12 +268,23 @@ private fun historyTitle(entry: CallHistoryEntry): String = when {
 }
 
 @Composable
-private fun historyNumber(entry: CallHistoryEntry): String {
+internal fun historyResultLabel(entry: CallHistoryEntry): String = when (entry.result) {
+    HistoryResult.FOUND -> stringResource(R.string.history_result_found)
+    HistoryResult.NOT_FOUND -> stringResource(R.string.history_result_not_found)
+    HistoryResult.AMBIGUOUS -> stringResource(R.string.history_result_ambiguous)
+    HistoryResult.NOT_CONFIGURED -> stringResource(R.string.history_result_not_configured)
+    HistoryResult.INVALID -> stringResource(R.string.history_result_invalid)
+    HistoryResult.ERROR -> stringResource(R.string.history_result_error)
+    HistoryResult.UNKNOWN -> stringResource(R.string.history_result_unknown)
+}
+
+@Composable
+internal fun historyNumber(entry: CallHistoryEntry): String {
     if (entry.hidden) return stringResource(R.string.history_hidden_number)
     return entry.normalizedNumber ?: stringResource(R.string.history_unknown_number)
 }
 
-private fun formatTimestamp(timestamp: Long): String {
+internal fun formatTimestamp(timestamp: Long): String {
     if (timestamp <= 0L) return ""
     return try {
         DateTimeFormatter

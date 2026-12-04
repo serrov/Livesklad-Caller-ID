@@ -165,9 +165,14 @@
     <string name="history_result_invalid">Некорректный номер</string>
     <string name="history_result_error">Ошибка поиска</string>
     <string name="history_result_unknown">Результат неизвестен</string>
+    <string name="history_details_title">Детали звонка</string>
+    <string name="history_details_entry_not_found">Запись не найдена</string>
+    <string name="history_details_missing_title">Детали этого звонка не сохранялись</string>
+    <string name="history_details_missing_description">Запись создана до обновления приложения. Доступны только время, номер, имя и количество заказов: %1$d.</string>
+    <string name="history_details_no_card">Для этого результата карточка клиента не создавалась.</string>
     <string name="settings_history_section">История звонков</string>
     <string name="settings_history_toggle">Вести историю звонков</string>
-    <string name="settings_history_description">По умолчанию выключено. Номер, имя и результат поиска хранятся только на устройстве, лимит 200 записей.</string>
+    <string name="settings_history_description">По умолчанию выключено. Время, номер, имя, результат поиска и подробности заказов хранятся только на устройстве. Лимит — 200 записей.</string>
     <string name="settings_card_section">Карточка звонка</string>
     <string name="settings_card_position">Положение по высоте</string>
     <string name="settings_card_position_top">Сверху</string>

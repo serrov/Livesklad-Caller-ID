@@ -20,7 +20,8 @@ data class CallHistoryEntry(
     val hidden: Boolean,
     val result: HistoryResult,
     val customerName: String?,
-    val ordersCount: Int
+    val ordersCount: Int,
+    val hasDetails: Boolean = false
 )
 
 fun LookupStatus.toHistoryResult(): HistoryResult? = when (this) {

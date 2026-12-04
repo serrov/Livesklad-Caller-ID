@@ -3,9 +3,12 @@ package com.livesklad.callerid.calls.card
 import com.livesklad.callerid.calls.CallDetectionState
 import com.livesklad.callerid.calls.CallPhase
 import com.livesklad.callerid.calls.LookupStatus
+import com.livesklad.callerid.calls.history.CallHistorySnapshot
+import com.livesklad.callerid.calls.history.HistoryOrderSnapshot
 import com.livesklad.callerid.domain.model.Customer
 import com.livesklad.callerid.domain.model.Order
 import com.livesklad.callerid.domain.model.PaymentKind
+import com.livesklad.callerid.settings.CardDisplayOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -254,6 +257,126 @@ class CallCardContentBuilderTest {
         assertEquals(0, content.closedOrdersCount)
         assertNull(content.lastClosedOrder)
     }
+
+    @Test
+    fun historyCardShowsAllSavedOrdersDespiteUiLimit() {
+        val snapshot = CallHistorySnapshot(
+            fromCache = false,
+            isStale = false,
+            closedOrdersCount = 0,
+            orders = (1..5).map { number ->
+                historyOrder("100$number")
+            }
+        )
+
+        val content = CallCardContentBuilder.buildFromSnapshot(
+            customerName = "Иван",
+            snapshot = snapshot,
+            options = CardDisplayOptions(maxOrders = 1)
+        )!!
+
+        assertEquals(5, content.orders.size)
+        assertEquals(5, content.totalOrdersCount)
+        assertEquals(0, content.hiddenOrdersCount)
+    }
+
+    @Test
+    fun historyCardUsesCurrentDebtFilter() {
+        val snapshot = CallHistorySnapshot(
+            fromCache = false,
+            isStale = false,
+            closedOrdersCount = 0,
+            orders = listOf(
+                historyOrder("1001", PaymentKind.REMAINING),
+                historyOrder("1002", PaymentKind.PAID)
+            )
+        )
+
+        val content = CallCardContentBuilder.buildFromSnapshot(
+            customerName = "Иван",
+            snapshot = snapshot,
+            options = CardDisplayOptions(onlyWithDebt = true)
+        )!!
+
+        assertEquals(1, content.orders.size)
+        assertEquals("1001", content.orders.first().number)
+        assertEquals(2, content.activeOrdersTotal)
+    }
+
+    @Test
+    fun historyCardShowsSavedClosedFallback() {
+        val snapshot = CallHistorySnapshot(
+            fromCache = true,
+            isStale = false,
+            closedOrdersCount = 3,
+            lastClosedOrder = historyOrder(
+                number = "9001",
+                kind = PaymentKind.PAID,
+                closed = true
+            ),
+            orders = emptyList()
+        )
+
+        val content = CallCardContentBuilder.buildFromSnapshot(
+            customerName = "Иван",
+            snapshot = snapshot
+        )!!
+
+        assertEquals(3, content.closedOrdersCount)
+        assertEquals("9001", content.lastClosedOrder?.number)
+        assertFalse(content.lastClosedOrder?.isUrgent ?: true)
+        assertTrue(content.lastClosedText?.startsWith("Закрыт: ") == true)
+    }
+
+    @Test
+    fun historyCardRespectsClosedOrdersOption() {
+        val snapshot = CallHistorySnapshot(
+            fromCache = false,
+            isStale = false,
+            closedOrdersCount = 3,
+            lastClosedOrder = historyOrder("9001", closed = true),
+            orders = emptyList()
+        )
+
+        val content = CallCardContentBuilder.buildFromSnapshot(
+            customerName = "Иван",
+            snapshot = snapshot,
+            options = CardDisplayOptions(showClosedOrders = false)
+        )!!
+
+        assertEquals(0, content.closedOrdersCount)
+        assertNull(content.lastClosedOrder)
+    }
+
+    @Test
+    fun historyCardWithoutSnapshotIsUnavailable() {
+        assertNull(
+            CallCardContentBuilder.buildFromSnapshot(
+                customerName = "Иван",
+                snapshot = null
+            )
+        )
+    }
+
+    private fun historyOrder(
+        number: String,
+        kind: PaymentKind = PaymentKind.REMAINING,
+        closed: Boolean = false
+    ) = HistoryOrderSnapshot(
+        id = "history-$number",
+        number = number,
+        statusName = if (closed) "Выдан" else "Готов",
+        device = "Samsung Galaxy S9",
+        problem = "Не включается",
+        masterName = "Мастер",
+        shopName = "Мастерская",
+        serialNumber = "SN-$number",
+        paymentText = if (kind == PaymentKind.PAID) "Оплачен" else "К оплате: 1 000 ₽",
+        paymentKind = kind.name,
+        isUrgent = true,
+        createdAt = "2026-11-30T10:00:00Z",
+        closedAt = if (closed) "2026-12-01T10:00:00Z" else null
+    )
 
     private fun foundState(
         orders: List<Order>,
