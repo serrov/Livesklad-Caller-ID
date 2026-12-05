@@ -281,6 +281,29 @@ class CallCardContentBuilderTest {
     }
 
     @Test
+    fun historyCardCollapsedShowsFirstOrderWithFullCount() {
+        val snapshot = CallHistorySnapshot(
+            fromCache = false,
+            isStale = false,
+            closedOrdersCount = 0,
+            orders = (1..4).map { number ->
+                historyOrder("100$number")
+            }
+        )
+
+        val content = CallCardContentBuilder.buildFromSnapshot(
+            customerName = "Иван",
+            snapshot = snapshot,
+            maxVisibleOrders = 1
+        )!!
+
+        assertEquals(1, content.orders.size)
+        assertEquals("1001", content.orders.first().number)
+        assertEquals(4, content.totalOrdersCount)
+        assertEquals(0, content.hiddenOrdersCount)
+    }
+
+    @Test
     fun historyCardUsesCurrentDebtFilter() {
         val snapshot = CallHistorySnapshot(
             fromCache = false,

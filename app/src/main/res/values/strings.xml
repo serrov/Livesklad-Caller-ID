@@ -170,6 +170,14 @@
     <string name="history_details_missing_title">Детали этого звонка не сохранялись</string>
     <string name="history_details_missing_description">Запись создана до обновления приложения. Доступны только время, номер, имя и количество заказов: %1$d.</string>
     <string name="history_details_no_card">Для этого результата карточка клиента не создавалась.</string>
+    <string name="history_loading_card">Загрузка карточки…</string>
+    <string name="history_collapse_orders">Свернуть</string>
+    <plurals name="history_show_more_orders">
+        <item quantity="one">Показать ещё %1$d заказ</item>
+        <item quantity="few">Показать ещё %1$d заказа</item>
+        <item quantity="many">Показать ещё %1$d заказов</item>
+        <item quantity="other">Показать ещё %1$d заказа</item>
+    </plurals>
     <string name="settings_history_section">История звонков</string>
     <string name="settings_history_toggle">Вести историю звонков</string>
     <string name="settings_history_description">По умолчанию выключено. Время, номер, имя, результат поиска и подробности заказов хранятся только на устройстве. Лимит — 200 записей.</string>

@@ -1,6 +1,5 @@
 package com.livesklad.callerid.presentation.screens.history
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,12 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -26,19 +28,26 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.livesklad.callerid.R
+import com.livesklad.callerid.calls.card.CallCardContentBuilder
+import com.livesklad.callerid.calls.card.CallCardView
 import com.livesklad.callerid.calls.history.CallHistoryEntry
+import com.livesklad.callerid.calls.history.CallHistorySnapshot
 import com.livesklad.callerid.calls.history.HistoryResult
 import java.time.Instant
 import java.time.ZoneId
@@ -49,7 +58,6 @@ import java.util.Locale
 @Composable
 fun HistoryScreen(
     onBack: () -> Unit,
-    onOpenEntry: (Long) -> Unit,
     viewModel: HistoryViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -110,12 +118,14 @@ fun HistoryScreen(
                         .fillMaxWidth()
                         .weight(1f),
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
                     items(state.entries, key = { it.id }) { entry ->
-                        HistoryRow(
+                        HistoryEntryItem(
                             entry = entry,
-                            onClick = { onOpenEntry(entry.id) }
+                            state = state,
+                            onLoadDetails = viewModel::loadDetails,
+                            onToggleExpanded = viewModel::toggleExpanded
                         )
                     }
                 }
@@ -144,6 +154,219 @@ fun HistoryScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun HistoryEntryItem(
+    entry: CallHistoryEntry,
+    state: HistoryUiState,
+    onLoadDetails: (CallHistoryEntry) -> Unit,
+    onToggleExpanded: (Long) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HistoryMetaRow(entry)
+
+        if (entry.result == HistoryResult.FOUND) {
+            FoundHistoryCard(
+                entry = entry,
+                state = state,
+                onLoadDetails = onLoadDetails,
+                onToggleExpanded = onToggleExpanded
+            )
+        } else {
+            NoCardCard(entry)
+        }
+    }
+}
+
+@Composable
+private fun HistoryMetaRow(entry: CallHistoryEntry) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = formatTimestamp(entry.timestamp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = historyResultLabel(entry),
+                style = MaterialTheme.typography.labelMedium,
+                color = resultColor(entry)
+            )
+        }
+        if (!entry.hidden) {
+            SelectionContainer {
+                Text(
+                    text = historyNumber(entry),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            Text(
+                text = historyNumber(entry),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun FoundHistoryCard(
+    entry: CallHistoryEntry,
+    state: HistoryUiState,
+    onLoadDetails: (CallHistoryEntry) -> Unit,
+    onToggleExpanded: (Long) -> Unit
+) {
+    LaunchedEffect(entry.id, entry.hasDetails) {
+        onLoadDetails(entry)
+    }
+
+    val detailsLoaded = state.detailsByEntryId.containsKey(entry.id)
+    val snapshot = state.detailsByEntryId[entry.id]
+
+    when {
+        !entry.hasDetails -> MissingDetailsCard(entry)
+
+        !detailsLoaded || entry.id in state.loadingDetails -> LoadingCard()
+
+        snapshot == null -> MissingDetailsCard(entry)
+
+        else -> {
+            HistoryCallCard(
+                entry = entry,
+                snapshot = snapshot,
+                state = state,
+                onToggleExpanded = onToggleExpanded
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryCallCard(
+    entry: CallHistoryEntry,
+    snapshot: CallHistorySnapshot,
+    state: HistoryUiState,
+    onToggleExpanded: (Long) -> Unit
+) {
+    val expanded = state.expandedEntryId == entry.id
+    val content = CallCardContentBuilder.buildFromSnapshot(
+        customerName = entry.customerName,
+        snapshot = snapshot,
+        options = state.cardOptions,
+        maxVisibleOrders = if (expanded) null else 1
+    ) ?: return MissingDetailsCard(entry)
+
+    if (expanded && content.totalOrdersCount > 1) {
+        TextButton(
+            onClick = { onToggleExpanded(entry.id) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.history_collapse_orders))
+        }
+    }
+
+    key(entry.id, snapshot, state.cardOptions, expanded) {
+        AndroidView(
+            factory = { context ->
+                CallCardView(
+                    context = context,
+                    content = content,
+                    options = state.cardOptions,
+                    showCloseButton = false
+                )
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
+        )
+    }
+
+    if (!expanded && content.totalOrdersCount > 1) {
+        TextButton(
+            onClick = { onToggleExpanded(entry.id) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                pluralStringResource(
+                    R.plurals.history_show_more_orders,
+                    content.totalOrdersCount - 1,
+                    content.totalOrdersCount - 1
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun LoadingCard() {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = stringResource(R.string.history_loading_card),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun MissingDetailsCard(entry: CallHistoryEntry) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = historyTitle(entry),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = stringResource(R.string.history_details_missing_title),
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Text(
+                text = stringResource(
+                    R.string.history_details_missing_description,
+                    entry.ordersCount
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoCardCard(entry: CallHistoryEntry) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = historyTitle(entry),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = stringResource(R.string.history_details_no_card),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -184,69 +407,10 @@ private fun HistorySettingsCard(
 }
 
 @Composable
-private fun HistoryRow(
-    entry: CallHistoryEntry,
-    onClick: () -> Unit
-) {
-    val title = historyTitle(entry)
-    val titleColor = when (entry.result) {
-        HistoryResult.FOUND -> MaterialTheme.colorScheme.secondary
-        HistoryResult.ERROR -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurface
-    }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = titleColor
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                if (!entry.hidden) {
-                    SelectionContainer {
-                        Text(
-                            text = historyNumber(entry),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                if (entry.result == HistoryResult.FOUND) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.history_orders_count,
-                            entry.ordersCount
-                        ),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = formatTimestamp(entry.timestamp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "›",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
+private fun resultColor(entry: CallHistoryEntry) = when (entry.result) {
+    HistoryResult.FOUND -> MaterialTheme.colorScheme.secondary
+    HistoryResult.ERROR -> MaterialTheme.colorScheme.error
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 @Composable

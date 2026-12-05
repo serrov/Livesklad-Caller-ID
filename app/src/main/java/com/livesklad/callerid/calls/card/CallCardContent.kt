@@ -124,7 +124,8 @@ object CallCardContentBuilder {
     fun buildFromSnapshot(
         customerName: String?,
         snapshot: CallHistorySnapshot?,
-        options: CardDisplayOptions = CardDisplayOptions()
+        options: CardDisplayOptions = CardDisplayOptions(),
+        maxVisibleOrders: Int? = null
     ): CallCardContent? {
         if (snapshot == null) return null
 
@@ -133,6 +134,8 @@ object CallCardContentBuilder {
         } else {
             snapshot.orders
         }
+        val visibleOrders = maxVisibleOrders?.let { filteredOrders.take(it) }
+            ?: filteredOrders
 
         val hasActiveOrders = snapshot.orders.isNotEmpty()
         val showClosed = !hasActiveOrders &&
@@ -143,7 +146,7 @@ object CallCardContentBuilder {
 
         return CallCardContent(
             customerName = customerName,
-            orders = filteredOrders.map { order ->
+            orders = visibleOrders.map { order ->
                 order.toCardOrder(orderAgeText(order.createdAt))
             },
             hiddenOrdersCount = 0,
